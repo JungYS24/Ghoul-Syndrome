@@ -3,7 +3,7 @@
 import { actionsFor, canAfford, foodUseOf, isBadUp, mapKey } from "./game";
 import { decreesFor, enactBlocker } from "./decrees";
 import { FACTIONS } from "./factions";
-import { WAR_PRESSURE_ID, WAR_RAID_ID, canPrepWar } from "./war";
+import { WAR_PRESSURE_ID, WAR_RAID_ID, canPrepWar, canWarAct } from "./war";
 import type { EffectKey, Effects, GameContent, GameState, GaugeKey } from "./types";
 
 export type Play =
@@ -98,6 +98,7 @@ export function suggestPlays(s: GameState, content: GameContent, n = 4): Play[] 
   // 전시 행동 — 일정 확률로 섞임 (게릴라 습격·정치적 압박)
   if (s.war) {
     for (const id of [WAR_RAID_ID, WAR_PRESSURE_ID]) {
+      if (!canWarAct(s, id)) continue; // 병력·실링이 모자라면 내지 않음
       const roll = hash(salt, id);
       if (roll < 0.6) cands.push({ kind: "waract", id, score: 0.7 + roll * 0.8 });
     }

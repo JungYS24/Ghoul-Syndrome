@@ -108,3 +108,39 @@ describe("전쟁", () => {
     expect(s.ended?.id).toBe("v-conqueror");
   });
 });
+
+import { NPCS, WAR_PRESSURE_ID, WAR_RAID_ID, canWarAct, npcVisit, raidCost, resolveWarAction, warActionCard } from "@guul/engine";
+describe("전시 행동", () => {
+  const atWar = (army: number, silver = 50) => ({ ...declareWar(atAction((x) => { x.warReady = "iruth"; })), res: { ...atAction().res, army, silver } }) as GameState;
+  it("습격 비용은 병력의 15% (0.5~1.5), 남는 병력이 0.5 미만이면 막힌다", () => {
+    expect(raidCost(atWar(3))).toBe(0.5);
+    expect(raidCost(atWar(20))).toBe(1.5);
+    expect(canWarAct(atWar(3), WAR_RAID_ID)).toBe(true);
+    expect(canWarAct(atWar(0.8), WAR_RAID_ID)).toBe(false);
+    expect(() => resolveWarAction(atWar(0.8), WAR_RAID_ID, 0)).toThrow("병력이 부족합니다");
+    expect(suggestPlays(atWar(0.8), content).some((p) => p.id === WAR_RAID_ID)).toBe(false);
+  });
+  it("압박은 실링 12가 있어야 한다", () => {
+    expect(canWarAct(atWar(5, 5), WAR_PRESSURE_ID)).toBe(false);
+    expect(canWarAct(atWar(5, 30), WAR_PRESSURE_ID)).toBe(true);
+  });
+});
+
+describe("결과 문장 — 사건 카드 밖의 선택지", () => {
+  const ok = (o?: { great: string; success: string; weak: string; partial: string; fail: string }) => !!o && [o.great, o.success, o.weak, o.partial, o.fail].every((t) => t.endsWith("."));
+  it("전시 행동·적국 NPC·연말 알현 NPC·유물 모두 다섯 문장이 있다", () => {
+    const s = atAction();
+    for (const id of [WAR_RAID_ID, WAR_PRESSURE_ID]) for (const c of warActionCard(s, id).choices) expect(ok(c.outcomes), id).toBe(true);
+    const missing: string[] = [];
+    // 연말(4의 배수 턴)마다 다른 NPC 가 오도록 시드를 바꿔 가며 모든 NPC·소속 분기를 훑음
+    for (const f of ["arkandal", "iruth", "voodoo"] as const) for (let seed = 1; seed < 120; seed++) {
+      const base = { ...newGame(f, seed), turn: 4, phase: "end" as const };
+      for (const st of [base, { ...base, war: { enemy: NPCS.find((n) => n.faction !== f)!.faction, front: 50, hunt: 0, weary: 0, enemyWeary: 0, since: 1, byUs: true } }]) {
+        const v = npcVisit(st as GameState); if (!v) continue;
+        v.card.choices.forEach((c) => { if (!ok(c.outcomes)) missing.push(`${v.npc.id}:${c.label}`); });
+      }
+    }
+    for (const r of content.relics ?? []) if (!ok(r.choice.outcomes)) missing.push(`relic:${r.id}`);
+    expect([...new Set(missing)]).toEqual([]);
+  });
+});

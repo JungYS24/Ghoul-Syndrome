@@ -26,6 +26,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm gen
+      # 깨진 상태로 배포되지 않게: 타입 검사와 테스트가 통과해야 빌드·배포
+      - run: pnpm -r typecheck
+      - run: pnpm -r test
       - run: pnpm --filter @guul/web build
       - uses: actions/upload-pages-artifact@v3
         with:

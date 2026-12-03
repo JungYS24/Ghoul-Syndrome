@@ -3,6 +3,8 @@
 // 선택지는 일반 사건처럼 5d20 으로 판정하는 일회성 큰 사건입니다.
 import { createRng } from "./rng";
 import { FACTIONS } from "./factions";
+import { josa } from "./news";
+import { NPC_OUTCOMES } from "./npcOutcomes";
 import { checkDefeat, resolveChoice } from "./game";
 import type { Boost, Card, Choice, FactionId, GameState, RollOutcome } from "./types";
 
@@ -195,11 +197,32 @@ function warVariant(npc: Npc, s: GameState): NpcVariant {
   const en = FACTIONS[npc.faction].short;
   return {
     title: `적국의 사절 — ${npc.name}`,
-    text: `전쟁 중인 ${en}의 ${npc.role} ${npc.name}이(가) 깃발을 내리고 군영을 찾아왔습니다. 칼자루에 손을 얹은 채 마주 앉습니다.`,
+    text: `전쟁 중인 ${en}의 ${npc.role} ${josa(npc.name, "이", "가")} 깃발을 내리고 군영을 찾아왔습니다. 칼자루에 손을 얹은 채 마주 앉습니다.`,
     choices: [
-      { label: "포로로 붙잡는다", art: ["shield"], check: { stat: "order" }, effects: {}, war: { hunt: 14, enemyWeary: 6 }, warFail: { weary: 8 }, target: npc.faction },
-      { label: "담판을 받아들인다 (휴전)", art: ["bell"], check: { stat: "legit" }, effects: {}, warPeace: true, onFail: { relTo: -8 }, target: npc.faction },
-      { label: "본보기로 돌려보낸다", art: ["sword"], check: { stat: "order" }, effects: { wrath: 4 }, war: { front: 8, enemyWeary: 6 }, warFail: { front: -6, weary: 6 }, target: npc.faction },
+      { label: "포로로 붙잡는다", art: ["shield"], check: { stat: "order" }, effects: {}, war: { hunt: 14, enemyWeary: 6 }, warFail: { weary: 8 }, target: npc.faction,
+        outcomes: {
+          great: `${josa(npc.name, "을", "를")} 사슬에 묶자 적 군주의 은신처가 술술 흘러나왔습니다.`,
+          success: `${josa(npc.name, "은", "는")} 포로가 되었고 적진은 술렁이기 시작했습니다.`,
+          weak: `${josa(npc.name, "을", "를")} 붙잡았지만 호위들이 몸을 던져 아군도 피를 흘렸습니다.`,
+          partial: `포박은 했으나 ${josa(npc.name, "은", "는")} 입을 굳게 다물었습니다.`,
+          fail: `${josa(npc.name, "이", "가")} 호위와 함께 칼을 뽑고 빠져나가 군영이 어수선해졌습니다.`,
+        } },
+      { label: "담판을 받아들인다 (휴전)", art: ["bell"], check: { stat: "legit" }, effects: {}, warPeace: true, onFail: { relTo: -8 }, target: npc.faction,
+        outcomes: {
+          great: `${josa(npc.name, "과", "와")} 맞잡은 손 위로 양국의 깃발이 함께 내려갔습니다.`,
+          success: "두 나라가 칼을 거두기로 하고 휴전 문서에 인장을 찍었습니다.",
+          weak: "휴전은 맺었으나 서로의 군영에 의심이 짙게 남았습니다.",
+          partial: "칼은 거두었지만 국경의 원한까지 거두지는 못했습니다.",
+          fail: `담판은 고성 끝에 깨졌고 ${josa(npc.name, "은", "는")} 등을 돌려 떠났습니다.`,
+        } },
+      { label: "본보기로 돌려보낸다", art: ["sword"], check: { stat: "order" }, effects: { wrath: 4 }, war: { front: 8, enemyWeary: 6 }, warFail: { front: -6, weary: 6 }, target: npc.faction,
+        outcomes: {
+          great: `수염을 잘린 채 돌아간 ${npc.name}의 모습에 적군의 기세가 꺾였습니다.`,
+          success: "모욕당한 사절이 돌아가자 적진의 사기가 눈에 띄게 떨어졌습니다.",
+          weak: "본보기는 통했지만 샤리아의 시선이 군영 위에 오래 머물렀습니다.",
+          partial: "적은 움찔했을 뿐, 오히려 복수를 다짐하며 칼을 갈았습니다.",
+          fail: "모욕은 적의 분노에 불을 붙여 그날 밤 아군 전선이 밀렸습니다.",
+        } },
     ],
   };
 }
@@ -212,7 +235,10 @@ export function npcVisit(s: GameState): { npc: Npc; card: Card; same: boolean } 
   const same = npc.faction === s.faction;
   const atWar = !!s.war && s.war.enemy === npc.faction;
   const v = atWar ? warVariant(npc, s) : same ? npc.same : npc.diff;
-  const card: Card = { id: npc.portrait, faction: "common", kind: atWar ? `적국의 알현 · ${npc.name}` : `연말 알현 · ${npc.name}`, title: v.title, text: v.text, choices: v.choices };
+  // 결과 문장 붙이기 (전쟁 변형은 자체 문장을 가짐)
+  const side = same ? "same" : "diff";
+  const choices = atWar ? v.choices : v.choices.map((c, i) => (c.outcomes ? c : { ...c, outcomes: NPC_OUTCOMES[`${npc.id}.${side}.${i}`] }));
+  const card: Card = { id: npc.portrait, faction: "common", kind: atWar ? `적국의 알현 · ${npc.name}` : `연말 알현 · ${npc.name}`, title: v.title, text: v.text, choices };
   return { npc, card, same };
 }
 

@@ -99,15 +99,33 @@ export function breakWarPrepIn(s: GameState) { s.warPrep = null; }
 // ───────── 전시 행동권 소모 행동 (게릴라 습격 · 정치적 압박) ─────────
 export const WAR_RAID_ID = "war-raid";
 export const WAR_PRESSURE_ID = "war-pressure";
+/** 게릴라 습격에 드는 병력(만): 지금 병력의 15% (0.5~1.5) */
+export function raidCost(s: Pick<GameState, "res">): number { return Math.round(clamp(s.res.army * 0.15, 0.5, 1.5) * 10) / 10; }
+/** 습격 후에도 이만큼 병력이 남아야 함 */
+export const RAID_MIN_LEFT = 0.5;
+/** 전시 행동을 지금 할 수 있는지 (습격은 병력이 모자라면 불가) */
+export function canWarAct(s: GameState, id: string): boolean {
+  if (!s.war || s.phase !== "action" || s.ap <= 0) return false;
+  if (id === WAR_RAID_ID) return s.res.army - raidCost(s) >= RAID_MIN_LEFT;
+  if (id === WAR_PRESSURE_ID) return s.res.silver >= 12;
+  return false;
+}
 /** 전시에만 뜨는 행동권 소모 카드 */
-export function warActionCard(_s: GameState, id: string): Card {
+export function warActionCard(s: GameState, id: string): Card {
   if (id === WAR_RAID_ID) {
     return {
       id: WAR_RAID_ID, faction: "common", kind: "전쟁 · 습격", art: ["sword", "banner"],
       title: "게릴라 습격",
       text: "밤을 틈타 적 보급선과 전초를 친다. 성공하면 전선이 밀려 올라가지만, 우리 병력도 피를 흘린다.",
       choices: [
-        { label: "야습을 감행한다", art: ["sword"], check: { stat: "order" }, effects: { army: -1.5 }, war: { front: 10 }, warFail: { front: -4, weary: 6 } },
+        { label: "야습을 감행한다", art: ["sword"], check: { stat: "order" }, effects: { army: -raidCost(s) }, war: { front: 10 }, warFail: { front: -4, weary: 6 },
+          outcomes: {
+            great: "불타는 적 보급창을 뒤로하고 습격대가 한 명도 잃지 않고 돌아왔습니다.",
+            success: "적 전초가 무너져 아군 전선이 한 걸음 앞으로 나아갔습니다.",
+            weak: "전초는 빼앗았지만 돌아오는 길에 습격대 몇이 화살에 쓰러졌습니다.",
+            partial: "보급 수레 몇 대를 태웠을 뿐, 적은 날이 밝기 전에 진형을 되찾았습니다.",
+            fail: "매복에 걸린 습격대가 흩어져 지친 병사들만 겨우 진영으로 돌아왔습니다.",
+          } },
       ],
     };
   }
@@ -116,7 +134,14 @@ export function warActionCard(_s: GameState, id: string): Card {
     title: "정치적 압박",
     text: "적국 내부에 불화를 심고 여론을 흔든다. 실링이 들지만 적의 전쟁 피로가 빠르게 쌓인다.",
     choices: [
-      { label: "뒷공작을 벌인다", art: ["eye"], check: { stat: "finance" }, effects: { silver: -12 }, war: { enemyWeary: 12 }, warFail: { enemyWeary: 3 } },
+      { label: "뒷공작을 벌인다", art: ["eye"], check: { stat: "finance" }, effects: { silver: -12 }, war: { enemyWeary: 12 }, warFail: { enemyWeary: 3 },
+        outcomes: {
+          great: "적국 광장마다 전쟁을 멈추라는 외침이 울려 퍼졌습니다.",
+          success: "매수한 귀족들이 적 궁정에서 전쟁 반대를 외치기 시작했습니다.",
+          weak: "여론은 흔들렸지만 돈을 받은 자 하나가 적에게 이름을 불었습니다.",
+          partial: "소문은 퍼졌으나 적 군주가 몇몇을 처형하자 금세 잠잠해졌습니다.",
+          fail: "공작금은 적 첩자의 주머니로 흘러들고 소문만 조금 남았습니다.",
+        } },
     ],
   };
 }
@@ -124,6 +149,7 @@ export function warActionCard(_s: GameState, id: string): Card {
 export function resolveWarAction(state: GameState, id: string, choiceIndex: number, boost?: Boost): { state: GameState; outcome: RollOutcome } {
   if (!state.war) throw new Error("전쟁 중이 아닙니다");
   if (state.phase !== "action" || state.ap <= 0) throw new Error("행동권이 없습니다");
+  if (!canWarAct(state, id)) throw new Error(id === WAR_RAID_ID ? "병력이 부족합니다" : "실링이 부족합니다");
   const card = warActionCard(state, id);
   const choice = card.choices[choiceIndex];
   if (!choice) throw new Error("선택지가 없습니다");
