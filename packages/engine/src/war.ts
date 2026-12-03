@@ -195,14 +195,25 @@ export function aiDeclareIn(s: GameState, rng: Rng): FactionId | null {
 
 // ───────── 전시 ─────────
 /** 적 전력 추정(만 명) — 시작 병력이 시간과 난이도에 따라 늘어남 */
-export function enemyArmy(s: GameState): number {
-  if (!s.war) return 0;
-  return Math.round(FACTIONS[s.war.enemy].res.army * (1 + s.turn / 60) * Math.sqrt(diffOf(s).pressure) * 10) / 10;
+/** 적의 방어 하한(만) — 병력이 적은 나라도 성벽·용병·민병으로 버팀 */
+export const ENEMY_DEFENSE_FLOOR = 6;
+/** 적 전력 추정(만): max(시작 병력, 방어 하한) + 도시당 0.6, 시간과 난이도에 따라 늘어남 */
+export function enemyArmy(s: GameState, enemy?: FactionId): number {
+  const e = enemy ?? s.war?.enemy;
+  if (!e) return 0;
+  const base = Math.max(FACTIONS[e].res.army, ENEMY_DEFENSE_FLOOR) + citiesOf(s, e).length * 0.6;
+  return Math.round(base * (1 + s.turn / 60) * Math.sqrt(diffOf(s).pressure) * 10) / 10;
 }
-/** 전쟁 카드 판정 보정: 병력 차이 × 1.5 (±8) */
+/** 부두교 구울 무리의 전투 효율 (규율이 없어 일부만 셈) */
+export const GHOUL_DISCIPLINE = 0.6;
+/** 우리 전투력(만): 부두교의 구울 무리는 GHOUL_DISCIPLINE 만큼만 셈 */
+export function warPower(s: Pick<GameState, "faction" | "res">): number {
+  return Math.round(s.res.army * (s.faction === "voodoo" ? GHOUL_DISCIPLINE : 1) * 10) / 10;
+}
+/** 전쟁 카드 판정 보정: 전투력 차이 × 1 (±6) */
 export function warModifier(s: GameState, choice: Choice): number {
   if (!s.war || !choice.war) return 0;
-  return clamp(Math.round((s.res.army - enemyArmy(s)) * 1.5), -8, 8);
+  return clamp(Math.round(warPower(s) - enemyArmy(s)), -6, 6);
 }
 
 /** 전쟁 카드 선택의 전황 변화를 반영합니다 (resolveChoice 가 부름) */
@@ -236,7 +247,7 @@ export function checkWarEndIn(s: GameState) {
 /** 계절이 끝날 때 양쪽 피로가 쌓입니다 (전쟁이 끝없이 늘어지지 않게) */
 /** 적의 계절 공세로 밀리는 전선: 4 + 병력 차이(적 − 우리) × 1.2 + 0~3, 2~12 */
 export function enemyPush(s: GameState, roll: number): number {
-  return Math.round(clamp(4 + (enemyArmy(s) - s.res.army) * 1.2 + roll * 3, 2, 12));
+  return Math.round(clamp(4 + (enemyArmy(s) - warPower(s)) * 1.2 + roll * 3, 2, 12));
 }
 /** 계절이 끝날 때: 적의 공세로 전선이 밀리고, 양쪽 피로가 쌓입니다 (전쟁이 끝없이 늘어지지 않게) */
 export function warSeasonTickIn(s: GameState, rng?: Rng): string[] {

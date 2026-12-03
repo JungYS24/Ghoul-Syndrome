@@ -3,7 +3,11 @@
 import {
   actionsFor, createRng, decreeById, enactBlocker, enactDecree, endTurn, newGame, nextTurn, openEvents, resolveAction, resolveEvent, startTurn,
   ci, canAfford, isDifficulty, foodUseOf, preyUse, type ActionDef, type Choice, type FactionId, type GameState, type Rng,
+  FACTIONS, WAR_PRESSURE_ID, WAR_RAID_ID, canPrepWar, canWarAct, declareWar, enemyArmy, warPower, resolveWarAction, resolveWarPrep, surrender, warPrepCard,
 } from "../packages/engine/src/index";
+
+// SIM_WAR=0 이면 봇이 전쟁을 하지 않음 (기본: 전쟁을 씀 — 준비·선포·전시 행동·항복)
+const WAR = process.env.SIM_WAR !== "0";
 import { content } from "../packages/content/src/index";
 
 function pickChoice(s: GameState, choices: Choice[], rng: Rng): number {
@@ -24,6 +28,9 @@ function pickChoice(s: GameState, choices: Choice[], rng: Rng): number {
         if (s.gauges.control < 45) sc += (e.control ?? 0) * 1.5;
         sc -= (e.stealth && e.stealth < 0 && s.gauges.stealth < 35) ? -e.stealth * 1.2 : 0;
       }
+      const w = choices[i]!.war;
+      if (w && s.war) sc += (w.front ?? 0) * 0.6 + (w.hunt ?? 0) * 0.5 + (w.enemyWeary ?? 0) * 0.4 - (w.weary ?? 0) * 0.4;
+      if (choices[i]!.warPeace && s.war) sc += s.war.weary >= 60 ? 30 : -20;
       sc += rng.next() * 4;
       if (sc > bestScore) { bestScore = sc; best = i; }
     }
@@ -82,11 +89,52 @@ function pickTarget(s: GameState): "arkandal" | "iruth" | "neutral" {
   return cand.reduce((lo, r) => (s.infection[r] < s.infection[lo] ? r : lo), cand[0]);
 }
 
+/** 전쟁 정책: 병력이 넉넉하거나 관계가 나쁘면 가장 약한 이웃과 전쟁 준비, 선포 가능하면 선포, 전시엔 습격·압박, 위험하면 항복 */
+function warStep(s: GameState, rng: Rng): GameState | null {
+  if (!WAR) return null;
+  if (s.war) {
+    const w = s.war;
+    if (w.hunt <= -70 || w.weary >= 90 || w.front <= 12) return surrender(s); // 군주 포박·완패 전에 손을 듦
+    if (s.ap <= 0) return null;
+    if (canWarAct(s, WAR_RAID_ID) && warPower(s) >= enemyArmy(s) && rng.next() < 0.5) return resolveWarAction(s, WAR_RAID_ID, 0).state;
+    if (canWarAct(s, WAR_PRESSURE_ID) && s.res.silver >= 30 && rng.next() < 0.5) return resolveWarAction(s, WAR_PRESSURE_ID, 0).state;
+    return null;
+  }
+  if (s.warReady) return declareWar(s);
+  if (s.turn < 6 || !canPrepWar(s)) return null;
+  const strong = s.res.army >= FACTIONS[s.faction].res.army * 1.2;
+  const rs = Object.values(s.rel).filter((v): v is number => typeof v === "number");
+  const hostile = rs.some((v) => v <= 30);
+  if (!s.warPrep && !(strong || hostile)) return null;
+  if (!s.warPrep && rng.next() > 0.35) return null;
+  const card = warPrepCard(s);
+  // 전투력이 이길 만한 상대 중 가장 약한 쪽, 준비 중이면 같은 상대. 이길 상대가 없으면 준비하지 않음
+  let bi = -1;
+  card.choices.forEach((c, i) => { if (warPower(s) >= enemyArmy(s, c.target!) * 1.1 && (bi < 0 || enemyArmy(s, c.target!) < enemyArmy(s, card.choices[bi]!.target!))) bi = i; });
+  if (bi < 0 && !s.warPrep) return null;
+  bi = Math.max(0, bi);
+  if (s.warPrep) bi = Math.max(0, card.choices.findIndex((c) => c.target === s.warPrep!.target));
+  return resolveWarPrep(s, bi).state;
+}
+
+interface WarStats { declaredByUs: number; declaredOnUs: number; wins: Record<string, number>; losses: Record<string, number>; lengths: number[] }
+const stats: WarStats = { declaredByUs: 0, declaredOnUs: 0, wins: {}, losses: {}, lengths: [] };
+const tracker = (a: GameState, b: GameState) => {
+  if (!a.war && b.war) { if (b.war.byUs) stats.declaredByUs++; else stats.declaredOnUs++; }
+  if (a.war && !b.war && b.lastWar) {
+    const k = b.lastWar.how + (b.lastWar.voluntary ? "(자진)" : "");
+    const bag = b.lastWar.win ? stats.wins : stats.losses;
+    bag[k] = (bag[k] ?? 0) + 1;
+    stats.lengths.push(b.lastWar.turn - a.war.since + 1);
+  }
+};
+
 function playOne(f: FactionId, seed: number): { result: string; turn: number; score: number } {
   let s = startTurn(newGame(f, seed, { difficulty: DIFF }), content);
   const rng = createRng((seed * 2654435761) >>> 0);
-  let guard = 0;
+  let guard = 0, prev = s;
   while (!s.ended && guard++ < 1000) {
+    tracker(prev, s); prev = s;
     if (s.phase === "start") { s = openEvents(s); continue; }
     if (s.phase === "event") {
       const card = s.events[s.eventIdx]!;
@@ -95,6 +143,8 @@ function playOne(f: FactionId, seed: number): { result: string; turn: number; sc
     }
     if (s.phase === "action") {
       if (s.faction === "voodoo") s = { ...s, target: pickTarget(s) };
+      const ws = warStep(s, rng);
+      if (ws) { s = ws; continue; }
       s = maybeEnact(s);
       if (s.ap > 0) {
         const acts = actionsFor(s, content);
@@ -106,6 +156,7 @@ function playOne(f: FactionId, seed: number): { result: string; turn: number; sc
     if (s.phase === "end") { s = nextTurn(s, content); continue; }
     break;
   }
+  tracker(prev, s);
   const e = s.ended;
   const result = !e ? "미결(오류)" : e.type === "victory" ? "승리" : e.type === "survive" ? `생존 ${e.grade}` : `패배:${e.title}`;
   return { result, turn: s.turn, score: e?.score ?? 0 };
@@ -113,7 +164,7 @@ function playOne(f: FactionId, seed: number): { result: string; turn: number; sc
 
 const N = Number(process.argv[2] ?? 1000);
 const factions: FactionId[] = ONLY ? [ONLY] : ["arkandal", "iruth", "voodoo"];
-console.log(`세력당 ${N}회 자동 플레이 (휴리스틱 정책, 난이도 ${DIFF})\n`);
+console.log(`세력당 ${N}회 자동 플레이 (휴리스틱 정책, 난이도 ${DIFF}${WAR ? ", 전쟁 사용" : ", 전쟁 안 함"})\n`);
 for (const f of factions) {
   const tally: Record<string, number> = {};
   let win = 0, totalTurn = 0;
@@ -125,6 +176,11 @@ for (const f of factions) {
   }
   const sorted = Object.entries(tally).sort((a, b) => b[1] - a[1]);
   console.log(`[${f}] 승리 ${(win / N * 100).toFixed(1)}% · 평균 ${(totalTurn / N).toFixed(1)}턴`);
+  if (WAR) {
+    const L = stats.lengths, avg = L.length ? (L.reduce((a, b) => a + b, 0) / L.length).toFixed(1) : "-";
+    console.log(`   전쟁: 우리가 선포 ${stats.declaredByUs} · 적이 선포 ${stats.declaredOnUs} · 평균 ${avg}계절 · 승 ${JSON.stringify(stats.wins)} · 패 ${JSON.stringify(stats.losses)}`);
+    stats.declaredByUs = 0; stats.declaredOnUs = 0; stats.wins = {}; stats.losses = {}; stats.lengths = [];
+  }
   for (const [k, v] of sorted) console.log(`   ${String(v).padStart(4)}  ${(v / N * 100).toFixed(1).padStart(5)}%  ${k}`);
   console.log();
 }

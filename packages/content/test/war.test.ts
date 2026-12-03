@@ -168,3 +168,17 @@ describe("적의 움직임", () => {
     expect(citiesOf(s, "iruth").length).not.toBe(4);
   });
 });
+
+import { ENEMY_DEFENSE_FLOOR, GHOUL_DISCIPLINE, enemyArmy, warPower } from "@guul/engine";
+describe("전투력", () => {
+  it("부두교 구울은 일부만 전투력으로 셈", () => {
+    const v = newGame("voodoo", 1);
+    expect(warPower(v)).toBeCloseTo(v.res.army * GHOUL_DISCIPLINE);
+    expect(warPower(newGame("arkandal", 1))).toBe(newGame("arkandal", 1).res.army);
+  });
+  it("병력이 적은 나라도 방어 하한과 도시 수만큼 버틴다", () => {
+    const s = declareWar(atAction((x) => { x.warReady = "iruth"; }));
+    expect(enemyArmy(s)).toBeGreaterThanOrEqual(ENEMY_DEFENSE_FLOOR);
+    expect(enemyArmy(s, "voodoo")).toBeGreaterThan(0);
+  });
+});

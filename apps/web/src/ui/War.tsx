@@ -1,6 +1,6 @@
 // 전쟁 화면 조각: 전황 패널, 하얀 항복 버튼, 선포·결판 알림 배너.
 import { useState } from "react";
-import { CAPITAL, CONQUEROR_CITIES, FACTIONS, RULER, josa, citiesOf, cityById, enemyArmy, type GameState } from "@guul/engine";
+import { CAPITAL, CONQUEROR_CITIES, FACTIONS, RULER, josa, citiesOf, cityById, enemyArmy, warPower, type GameState } from "@guul/engine";
 import { useGame } from "../store/store";
 import { Illus } from "../art/Art";
 import { HEADER_IDS, headerUrl } from "../art/headers";
@@ -53,7 +53,7 @@ export function WarPanel({ s }: { s: GameState }) {
     <section className="bg-panel border border-[#8a3a2a] rounded p-3.5 grid gap-2.5" data-testid="war-panel">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-display text-[20px] text-[#e8a08a]">⚔ {josa(E.short, "과", "와")} 전쟁 중</h2>
-        <span className="font-ui text-[11px] text-faint">{s.turn - w.since + 1}계절째 · 적 전력 약 {enemyArmy(s)}만 / 우리 {s.res.army}만</span>
+        <span className="font-ui text-[11px] text-faint">{s.turn - w.since + 1}계절째 · 적 전력 약 {enemyArmy(s)}만 / 우리 {warPower(s)}만{s.faction === "voodoo" ? " (구울은 60%만 셈)" : ""}</span>
       </div>
       <Track label="전선" v={w.front} left={`${cityById(CAPITAL[s.faction])?.name} (우리 수도)`} right={`${cityById(CAPITAL[w.enemy])?.name} (적 수도)`} color="linear-gradient(90deg,#8a3a2a,#e0b65a)" />
       <Track label="군주 추적" v={w.hunt} min={-100} left={`${RULER[s.faction]} 위험`} right={`${RULER[w.enemy]} 포박`} color="#c9a2f2" />
