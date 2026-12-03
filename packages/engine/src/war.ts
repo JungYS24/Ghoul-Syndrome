@@ -234,12 +234,37 @@ export function checkWarEndIn(s: GameState) {
   else if (w.weary >= 100) endWarIn(s, false, "surrender", false);
 }
 /** 계절이 끝날 때 양쪽 피로가 쌓입니다 (전쟁이 끝없이 늘어지지 않게) */
-export function warSeasonTickIn(s: GameState): string | null {
-  const w = s.war; if (!w) return null;
+/** 적의 계절 공세로 밀리는 전선: 4 + 병력 차이(적 − 우리) × 1.2 + 0~3, 2~12 */
+export function enemyPush(s: GameState, roll: number): number {
+  return Math.round(clamp(4 + (enemyArmy(s) - s.res.army) * 1.2 + roll * 3, 2, 12));
+}
+/** 계절이 끝날 때: 적의 공세로 전선이 밀리고, 양쪽 피로가 쌓입니다 (전쟁이 끝없이 늘어지지 않게) */
+export function warSeasonTickIn(s: GameState, rng?: Rng): string[] {
+  const w = s.war; if (!w) return [];
+  const out: string[] = [];
+  const push = enemyPush(s, rng ? rng.next() : 0.5);
+  w.front = clamp(w.front - push, 0, 100);
+  out.push(`⚔ ${FACTIONS[w.enemy].short}의 공세 — 전선 −${push}`);
   w.weary = clamp(w.weary + 6, 0, 100);
   w.enemyWeary = clamp(w.enemyWeary + 5, 0, 100);
   checkWarEndIn(s);
-  return s.war ? `전쟁 ${s.turn - s.war.since + 1}계절째 — 우리 피로 ${s.war.weary} · 적 피로 ${s.war.enemyWeary}` : null;
+  if (s.war) out.push(`전쟁 ${s.turn - s.war.since + 1}계절째 — 우리 피로 ${s.war.weary} · 적 피로 ${s.war.enemyWeary}`);
+  return out;
+}
+
+/** AI 세력끼리의 국경 분쟁 (계절마다 이 확률) — 플레이어 도시는 건드리지 않고 지도 색만 바뀝니다 */
+export const AI_CLASH_CHANCE = 0.05;
+export function aiBorderClashIn(s: GameState, rng: Rng): string | null {
+  if (rng.next() >= AI_CLASH_CHANCE) return null;
+  const [a, b] = otherFactions(s.faction);
+  if (!a || !b) return null;
+  const [win, lose] = rng.next() < 0.5 ? [a, b] : [b, a];
+  const cap = cityById(CAPITAL[win])!;
+  const prey = CITIES.filter((c) => s.cities[c.id] === lose && !c.capital)
+    .sort((x, y) => Math.hypot(x.x - cap.x, x.y - cap.y) - Math.hypot(y.x - cap.x, y.y - cap.y))[0];
+  if (!prey) return null;
+  s.cities[prey.id] = win;
+  return `⚔ ${josa(FACTIONS[win].short, "이", "가")} ${FACTIONS[lose].short}의 ${josa(prey.name, "을", "를")} 빼앗았습니다`;
 }
 
 /** 언제든 누를 수 있는 항복 (스스로 항복하면 배상이 1/3로 줄어듦) */

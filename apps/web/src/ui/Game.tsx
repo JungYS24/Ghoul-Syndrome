@@ -28,9 +28,11 @@ export function Game({ s }: { s: GameState }) {
           <button className="btn !px-2 !py-1 !text-[12px]" onClick={() => setSheet("settings")}>설정</button>
           <button className="btn !px-2 !py-1 !text-[12px]" onClick={toTitle}>처음으로</button>
         </>} />
+        {/* 모바일: 전황은 지도·로그보다 먼저 보이게 맨 위로 */}
+        <div className="lg:hidden mb-3 empty:hidden"><WarPanel s={s} /></div>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] items-start">
           <div className="grid gap-3 order-last lg:order-none">
-            <WarPanel s={s} />
+            <div className="hidden lg:block empty:hidden"><WarPanel s={s} /></div>
             <Onboarding key={s.seed} s={s} />
             <RealtimeActionHint s={s} />
             <Dashboard s={s} />

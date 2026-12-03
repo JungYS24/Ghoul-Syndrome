@@ -144,3 +144,27 @@ describe("결과 문장 — 사건 카드 밖의 선택지", () => {
     expect([...new Set(missing)]).toEqual([]);
   });
 });
+
+import { AI_CLASH_CHANCE, aiBorderClashIn, createRng as rngOf, endTurn, enemyPush } from "@guul/engine";
+describe("적의 움직임", () => {
+  it("전시엔 계절이 끝날 때 적 공세로 전선이 2~12 밀린다 (병력이 많을수록 덜)", () => {
+    const w = declareWar(atAction((x) => { x.warReady = "iruth"; }));
+    const before = w.war!.front;
+    const after = endTurn(w, content);
+    expect(after.war!.front).toBeLessThan(before);
+    expect(after.endReport.some((l) => l.startsWith("⚔") && l.includes("공세"))).toBe(true);
+    const weak = { ...w, res: { ...w.res, army: 0.5 } }, strong = { ...w, res: { ...w.res, army: 30 } };
+    expect(enemyPush(weak, 0.5)).toBeGreaterThan(enemyPush(strong, 0.5));
+    expect(enemyPush(strong, 0)).toBeGreaterThanOrEqual(2);
+    expect(enemyPush(weak, 1)).toBeLessThanOrEqual(12);
+  });
+  it("AI 두 세력끼리 가끔 국경 도시를 빼앗는다 — 플레이어 도시는 그대로", () => {
+    expect(AI_CLASH_CHANCE).toBeGreaterThan(0);
+    let hit: string | null = null, s: GameState = atAction();
+    for (let seed = 1; seed < 500 && !hit; seed++) { s = atAction(); hit = aiBorderClashIn(s, rngOf(seed)); }
+    expect(hit).toMatch(/빼앗았습니다$/);
+    expect(citiesOf(s, "arkandal").length).toBe(5);
+    expect(citiesOf(s, "iruth").length + citiesOf(s, "voodoo").length).toBe(8);
+    expect(citiesOf(s, "iruth").length).not.toBe(4);
+  });
+});

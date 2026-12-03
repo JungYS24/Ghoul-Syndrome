@@ -140,7 +140,7 @@ export function Title() {
       {/* 바닥글: 버전·수정 시각 (빌드할 때 자동 기록) */}
       <footer className="mt-8 pt-3 border-t border-line flex flex-wrap justify-between gap-2 font-ui text-[11px] text-faint">
         <span data-testid="version">{VERSION_LABEL}</span>
-        <span>카드 {content.cards.length}장 · <a className="text-gold-dim underline" href="./dice.html">주사위 데모</a> · <a className="text-gold-dim underline" href="./art.html">일러스트</a></span>
+        <span>카드 {content.cards.length}장 · <a className="text-gold-dim underline" href="./art.html">일러스트</a></span>
       </footer>
       {rules && <RulesSheet onClose={() => setRules(false)} />}
       {settings && <SettingsSheet onClose={() => setSettings(false)} />}

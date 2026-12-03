@@ -70,6 +70,15 @@ export function RulesSheet({ onClose }: { onClose: () => void }) {
         <p className="m-0">게이지({Object.values(GAUGE_LABEL).slice(0, 4).join("·")} 등)가 0이면 패배, 100이면 과잉 후유증 카드. 진노는 소각·처형·모독으로 오르고 30·60·90·100에서 생산이 줄며 100은 되돌릴 수 없습니다.</p>
         <h3 className="font-ui text-[12px] tracking-[0.1em] text-gold-dim font-medium mt-1">자원 단위</h3>
         <p className="m-0">식량·광석·정화석은 t, 실링·인구·병력은 만 단위입니다. 광석은 무구 제작과 방벽에, 정화석은 오염 정화(격리벽·정화 의식 등)에 쓰입니다. 부두교는 정화석 대신 먹이를 쓰고, 광석 자리는 재입니다.</p>
+        <h3 className="font-ui text-[12px] tracking-[0.1em] text-gold-dim font-medium mt-1">행동 추천 4칸</h3>
+        <p className="m-0">행동 단계에는 행동과 공포할 수 있는 법령 가운데 지금 가장 급한 것 4가지만 나옵니다(법령은 2개까지). 행동권을 쓸 때마다 상황에 맞게 다시 고릅니다. 시행 중인 법령은 그 아래 한 줄로 보이고 ✕로 철회합니다(행동권 1).</p>
+        <h3 className="font-ui text-[12px] tracking-[0.1em] text-gold-dim font-medium mt-1">전쟁</h3>
+        <p className="m-0">① <b>전쟁 준비</b>(행동권 1)가 추천 칸에 가끔 뜹니다. 같은 상대로 연속 두 번 성공하거나 판정값 80 이상이면 <b>선전포고</b>할 수 있습니다(다른 행동을 하면 준비가 흐트러짐). ② 우리 질서·민심(부두교는 제어·신앙)이 50 이하이고 관계가 30 이하인 세력은 먼저 선포하기도 합니다. ③ 전시에는 계절마다 <b>전쟁 카드 2장 + 역병 사건 1장</b>이 오고, 적도 계절마다 공세를 겁니다. 전시 행동으로 게릴라 습격·정치적 압박을 할 수 있습니다.</p>
+        <p className="m-0">결판: 전선 100 = <b>수도 점령</b>, 군주 추적 100 = <b>군주 포박</b>, 적 피로 100 = <b>적 항복</b>. 이기면 자원과 적 도시 절반을 얻습니다. 지면 자원 절반을 배상하고 도시 절반을 넘깁니다. 상단의 하얀 <b>🏳 항복</b> 버튼은 언제든 쓸 수 있고, 스스로 항복하면 배상이 1/3로 줄어듭니다. 결판 뒤 4계절은 휴전입니다. 도시 1곳당 생산이 ±4% 달라집니다.</p>
+        <h3 className="font-ui text-[12px] tracking-[0.1em] text-gold-dim font-medium mt-1">특별한 결말</h3>
+        <p className="m-0"><b>정복왕 — 백마를 탄 왕</b>: 도시 13곳 중 10곳을 차지하면 즉시 승리. <b>패배의 댓가</b>: 우리 군주가 적에게 포박되면 즉시 패배(수도 함락·항복은 배상 후 계속).</p>
+        <h3 className="font-ui text-[12px] tracking-[0.1em] text-gold-dim font-medium mt-1">난이도</h3>
+        <p className="m-0"><b>기본</b>과 <b>어려움</b> 두 단계입니다. 어려움은 엔딩 컬렉션을 5개 모으면 열리고, 확산·진노·부두교 압박이 훨씬 큽니다.</p>
         <h3 className="font-ui text-[12px] tracking-[0.1em] text-gold-dim font-medium mt-1">승리</h3>
         <p className="m-0">아르칸달: 방벽 100 + 감염도 20 미만 · 아이루스: 공유 연구 100(치료제) · 부두교: 대륙 감염 진척(CI) 85를 2턴 연속. 부두교가 이기면 다른 둘은 함께 패배합니다. 40턴 종료 시 생존 등급으로 점수를 매깁니다.</p>
       </div>

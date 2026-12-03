@@ -1,6 +1,6 @@
 // 전쟁 화면 조각: 전황 패널, 하얀 항복 버튼, 선포·결판 알림 배너.
 import { useState } from "react";
-import { CAPITAL, FACTIONS, RULER, josa, citiesOf, cityById, enemyArmy, type GameState } from "@guul/engine";
+import { CAPITAL, CONQUEROR_CITIES, FACTIONS, RULER, josa, citiesOf, cityById, enemyArmy, type GameState } from "@guul/engine";
 import { useGame } from "../store/store";
 import { Illus } from "../art/Art";
 import { HEADER_IDS, headerUrl } from "../art/headers";
@@ -63,7 +63,7 @@ export function WarPanel({ s }: { s: GameState }) {
       </div>
       <p className="m-0 font-ui text-[11px] text-faint leading-snug">
         이기는 길: 전선 100(수도 점령) · 군주 추적 100(군주 포박) · 적 피로 100(항복). 군주 추적이 −100이 되면 우리 군주가 포박되어 그대로 게임이 끝납니다(패배의 댓가). 도시 10곳을 차지하면 정복왕으로 승리합니다. 계절마다 전쟁 카드 2장과 역병 사건 1장이 옵니다.
-        도시 {citiesOf(s, s.faction).length}곳 ({me.short}) · {citiesOf(s, w.enemy).length}곳 ({E.short}).
+        도시 {citiesOf(s, s.faction).length}곳 ({me.short}) · {citiesOf(s, w.enemy).length}곳 ({E.short}) · <b className="text-gold" data-testid="conqueror-left">정복왕까지 {Math.max(0, CONQUEROR_CITIES - citiesOf(s, s.faction).length)}곳</b>.
       </p>
     </section>
   );

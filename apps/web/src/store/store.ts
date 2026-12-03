@@ -24,6 +24,10 @@ let logSeq = 0;
 const SAVE_KEY = "guul-save-v2";
 const BOOK_KEY = "guul-endings-v1";
 const LEGACY_KEY = "guul-legacy-v1";
+/** 사건 기록(최근 LOG_KEEP 줄)도 저장해 이어하기 때 되살립니다 */
+const LOG_KEY = "guul-log-v1";
+export const LOG_KEEP = 40;
+function saveLog(log: LogEntry2[]) { try { void idbSet(LOG_KEY, log.slice(-LOG_KEEP)); } catch { /* 저장 불가 */ } }
 const recorded = new Set<string>();
 export interface LegacyBook { points: number; perks: string[] }
 
@@ -143,9 +147,13 @@ export const useGame = create<Store>((set, get) => ({
       const saved = migrateState(raw);
       {
         // 날짜는 계절 첫날부터 다시 흐릅니다(남은 사건은 그 계절 안에서 다시 예정일에 뜸).
-        logSeq = 0;
+        let old: LogEntry2[] = [];
+        try { const l = await idbGet<LogEntry2[]>(LOG_KEY); if (Array.isArray(l)) old = l.slice(-LOG_KEEP); } catch { /* 기록 없음 */ }
+        logSeq = old.reduce((m, e) => Math.max(m, e.id), 0);
+        const rtLog = [...old, { id: ++logSeq, date: rtDateStr(saved.turn, 0), text: "저장한 곳에서 다시 통치를 이어 갑니다." }];
         set({ state: saved, screen: saved.ended ? "ending" : "game", openAction: null, realtime: true, speed: 1, paused: false, auto: false, flash: null, rtRoll: null, rtNotice: null,
-          dayOffset: 0, eventActive: false, rtLog: [{ id: ++logSeq, date: rtDateStr(saved.turn, 0), text: "저장한 곳에서 다시 통치를 이어 갑니다." }] });
+          dayOffset: 0, eventActive: false, rtLog });
+        saveLog(rtLog);
       }
     } catch { /* ignore */ }
   },
@@ -191,7 +199,8 @@ export const useGame = create<Store>((set, get) => ({
   rtSetEventActive(b) { set({ eventActive: b }); },
   rtPushLog(text, tone, detail) {
     const s = get().state; const date = s ? rtDateStr(s.turn, get().dayOffset) : "";
-    set({ rtLog: [...get().rtLog, { id: ++logSeq, date, text, tone, detail }].slice(-120) });
+    const rtLog = [...get().rtLog, { id: ++logSeq, date, text, tone, detail }].slice(-120);
+    set({ rtLog }); saveLog(rtLog);
   },
   start(f, seed, difficulty = "base") {
     const s = startTurn(newGame(f, seed, { difficulty, legacy: get().legacy.perks }), content);
@@ -200,6 +209,7 @@ export const useGame = create<Store>((set, get) => ({
     const d0 = rtDate(s.turn, 0);
     set({ state: s, screen: s.ended ? "ending" : "game", openAction: null, realtime: true, speed: 1, paused: false, auto: false, flash: null, rtRoll: null, rtNotice: null,
       dayOffset: 0, eventActive: false, rtLog: [{ id: ++logSeq, date: rtDateStr(s.turn, 0), text: `${d0.season}, 통치가 시작되었습니다.` }] });
+    saveLog(get().rtLog); // 새 판은 이전 기록을 덮어씀
   },
   setSpeed(n) { set({ speed: n }); },
   togglePause() { set({ paused: !get().paused }); },
@@ -243,6 +253,8 @@ export const useGame = create<Store>((set, get) => ({
     get().rtNoteWar(s, n);
     if (n.settleHighlight && n.settleDelta) { const v = n.settleDelta[n.settleHighlight]!; get().rtPushLog(`계절 결산 — ${n.settleHighlight} ${v > 0 ? "+" : "−"}${Math.abs(v)}`); }
     if (n.aiReport[0]) get().rtPushLog(`소식 — ${n.aiReport[0]}`);
+    // 적의 공세·AI 국경 분쟁처럼 전쟁 관련 줄은 따로 남김
+    for (const l of [...n.endReport, ...n.aiReport.slice(1)].filter((x) => x.startsWith("⚔"))) get().rtPushLog(l, "fail");
     set({ state: n, openAction: null, screen: n.ended ? "ending" : "game" });
   },
   rtAdvance() {

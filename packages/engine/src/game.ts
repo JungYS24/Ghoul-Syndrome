@@ -1,7 +1,7 @@
 import { AFTERMATH_AT_OR_BELOW, ON_FAIL_BELOW, chanceAtLeast, clamp, judge, roll5d20 } from "./dice";
 import { FACTIONS, GAUGE_LABEL, NEUTRAL_START, REGION_NAME, SEASON_KO, VOODOO_MAP, otherFactions, seasonOf, yearOf } from "./factions";
 import { createRng, type Rng } from "./rng";
-import { aiDeclareIn, applyWarIn, breakWarPrepIn, citiesOf, cityProdMod, drawWarEventsIn, initialCities, warModifier, warSeasonTickIn } from "./war";
+import { aiBorderClashIn, aiDeclareIn, applyWarIn, breakWarPrepIn, citiesOf, cityProdMod, drawWarEventsIn, initialCities, warModifier, warSeasonTickIn } from "./war";
 import {
   abilityModifier, baseSpread, continentalInfection, foodUse, popLoss, preyUse, production, r1, seasonMod, stateModifier,
 } from "./rules";
@@ -538,11 +538,12 @@ export function endTurn(state: GameState, content: Pick<GameContent, "decrees">)
   if (V && s.gauges.control >= 45) addG(s, "faith", 2);
   if (V && s.res.prey >= preyUse(s.res.army) * 2) { addG(s, "control", 1); addG(s, "offering", 2); }
   if (cm !== 1) rep.push(`도시 ${citiesOf(s, s.faction).length}곳 — 생산 ${cm > 1 ? "+" : "−"}${Math.round(Math.abs(cm - 1) * 100)}%`);
-  { const w = warSeasonTickIn(s); if (w) rep.push(w); }
+  rep.push(...warSeasonTickIn(s, rng));
   // 지속 법령 결산
   rep.push(...settleDecrees(s, content, diffOf(s).wrath));
   // AI 세력 — 대륙 소식
   s.aiReport = newsLines(runAi(s, rng));
+  { const clash = aiBorderClashIn(s, rng); if (clash) s.aiReport.push(clash); }
   // 동맹
   for (const [o, v] of Object.entries(s.rel) as [FactionId, number][]) {
     if (v >= 80 && !s.pacts.includes(o)) { s.pacts.push(o); rep.push(`${FACTIONS[o].name}과(와) 방역 동맹 체결`); }

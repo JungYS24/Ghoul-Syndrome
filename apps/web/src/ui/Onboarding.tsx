@@ -15,7 +15,7 @@ function TipBody({ id, s }: { id: TipId; s: GameState }) {
   );
   if (id === "dice") return (
     <>
-      <p className="m-0">모든 선택은 <b>20면체 5개(5d20)</b>로 판정합니다. 합(5~100)에 게이지 보정을 더한 최종값이 등급을 정합니다. <b>{ON_FAIL_BELOW} 미만</b>이면 실패 비용이 붙고, <b>{AFTERMATH_AT_OR_BELOW} 이하</b>면 후유증 카드가 이어집니다.</p>
+      <p className="m-0">선택하면 20면체 주사위가 굴러 <b>판정값(1~100)</b>이 나옵니다. 속으로는 20면체 5개의 합(5~100)에 게이지 보정을 더한 값이고, 이 값이 등급을 정합니다. <b>{ON_FAIL_BELOW} 미만</b>이면 실패 비용이 붙고, <b>{AFTERMATH_AT_OR_BELOW} 이하</b>면 후유증 카드가 이어집니다.</p>
       <div className="max-h-[180px] overflow-auto pr-1"><GradeTable compact /></div>
     </>
   );
@@ -26,14 +26,17 @@ function TipBody({ id, s }: { id: TipId; s: GameState }) {
     </>
   );
   if (id === "actions") return (
-    <p className="m-0">사건 카드를 넘기면 <b>행동권</b> 단계입니다. 계절마다 2개가 생기고, 쓰지 않으면 다음 계절로 이월됩니다(최대 3). 승리 진척({F.victory})은 주로 행동으로 쌓입니다.</p>
+    <p className="m-0">사건이 지나가면 <b>행동권</b> 단계입니다. 계절마다 2개가 생기고, 쓰지 않으면 다음 계절로 이월됩니다(최대 3). 행동과 법령 가운데 지금 급한 것 <b>4가지만</b> 추려 보여 주고, 하나를 쓸 때마다 다시 고릅니다. 승리 진척({F.victory})은 주로 행동으로 쌓입니다.</p>
+  );
+  if (id === "war") return (
+    <p className="m-0">행동 칸에 <b>⚔ 전쟁 준비</b>가 뜨면 이웃 세력과 전쟁을 준비할 수 있습니다. 같은 상대로 두 번 준비하면 선전포고. 이기면 도시와 자원을, 지면 배상을 치릅니다. 도시 <b>10곳</b>을 가지면 정복왕으로 승리하지만, 우리 군주가 포박되면 그대로 끝입니다. 전시엔 위쪽 하얀 🏳 버튼으로 언제든 항복할 수 있습니다.</p>
   );
   const seasons: Season[] = ["spring", "summer", "autumn", "winter"];
   return (
     <p className="m-0">계절이 감염 확산을 바꿉니다: {seasons.map((x) => `${SEASON_KO[x]} ${SEASON_MOD[x] >= 0 ? "+" : ""}${SEASON_MOD[x]}`).join(" · ")}{s.faction === "iruth" ? " (아이루스 겨울 추가 −3)" : ""}. 감염도 칸의 "다음 계절 보정"을 보고 여름 전에 대비하세요.</p>
   );
 }
-const TITLE: Record<TipId, string> = { gauges: "게이지 네 개", dice: "5d20 판정과 등급", infection: "감염도 구간", actions: "행동권", seasons: "계절과 확산" };
+const TITLE: Record<TipId, string> = { gauges: "게이지 네 개", dice: "주사위 판정과 등급", infection: "감염도 구간", actions: "행동권", seasons: "계절과 확산", war: "전쟁" };
 
 /** 첫 3턴 말풍선 안내. 건너뛰기 = 이번 판만, 다시 보지 않기 = 브라우저에 저장. */
 export function Onboarding({ s }: { s: GameState }) {
